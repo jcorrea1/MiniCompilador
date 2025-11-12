@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Compilador de Expresiones Algebraicas</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="container">
+    <div class="row justify-content-center mb-4">
+      <div class="col-md-10">
+        <h1 class="text-center text-primary mb-3">
+          <i class="fas fa-calculator me-2"></i>Compilador de Expresiones Algebraicas
+        </h1>
+        <p class="text-center text-muted">Analiza y evalúa expresiones algebraicas paso a paso</p>
+      </div>
+    </div>
+
+    <!-- Formulario -->
+    <div class="row justify-content-center mb-4">
+      <div class="col-md-8">
+        <div class="card">
+          <div class="card-header">
+            <h5 class="card-title mb-0">
+              <i class="fas fa-keyboard me-2"></i>Ingresar Expresión
+            </h5>
+          </div>
+          <div class="card-body">
+            <form method="POST" class="needs-validation" novalidate id="expressionForm">
+              <div class="mb-3">
+                <label for="expresion" class="form-label">
+                  <i class="fas fa-square-root-alt me-1"></i>Expresión algebraica:
+                </label>
+                <input type="text" class="form-control" id="expresion" name="expresion"
+                       placeholder="Ejemplo: x + 4x * 2^2 - (3/x)"
+                       pattern="[a-zA-Z0-9+\-*\/^().\s]+"
+                       value="{{ expresion_actual if expresion_actual else '' }}"
+                       required>
+                <div class="invalid-feedback">Por favor ingresa una expresión válida.</div>
+              </div>
+
+              <div class="mb-3">
+                <label for="valores" class="form-label">
+                  <i class="fas fa-list-ol me-1"></i>Valores de variables (opcional):
+                </label>
+                <div class="input-group">
+                  <span class="input-group-text"><i class="fas fa-code"></i></span>
+                  <input type="text" class="form-control" id="valores" name="valores"
+                         placeholder="Ejemplo: x=2, y=3.5, z=10"
+                         pattern="^([a-zA-Z_][a-zA-Z0-9_]*\s*=\s*-?\d*\.?\d+(\s*,\s*[a-zA-Z_][a-zA-Z0-9_]*\s*=\s*-?\d*\.?\d+)*)?$"
+                         value="{{ valores_actuales if valores_actuales else '' }}">
+                </div>
+              </div>
+
+              <div class="row g-2">
+                <div class="col-md-8">
+                  <div class="d-grid">
+                    <button type="submit" class="btn btn-primary">
+                      <i class="fas fa-search me-2"></i>Analizar expresión
+                    </button>
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="d-grid">
+                    <button type="button" class="btn btn-outline-secondary" id="btnLimpiar">
+                      <i class="fas fa-broom me-2"></i>Limpiar
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Spinner -->
+    <div class="row justify-content-center mb-4 d-none" id="loadingSpinner">
+      <div class="col-md-8">
+        <div class="card">
+          <div class="card-body text-center">
+            <div class="spinner-border" role="status">
+              <span class="visually-hidden">Procesando...</span>
+            </div>
+            <p class="mt-2 mb-0">Procesando expresión...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Error -->
+    {% if error %}
+    <div class="row justify-content-center mb-4">
+      <div class="col-md-8">
+        <div class="card border-danger">
+          <div class="card-body">
+            <h5 class="card-title text-danger">
+              <i class="fas fa-exclamation-triangle me-2"></i>Error
+            </h5>
+            <p class="card-text">{{ error }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Resultado -->
+    {% if resultado %}
+    <div class="row justify-content-center mb-4">
+      <div class="col-md-8">
+        <div class="card border-success">
+          <div class="card-body text-center">
+            <h5 class="card-title text-success">
+              <i class="fas fa-check-circle me-2"></i>Resultado numérico
+            </h5>
+            <p class="fw-bold fs-4 text-success">{{ resultado }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Pasos técnicos -->
+    {% if pasos %}
+    <div class="row justify-content-center mb-4">
+      <div class="col-md-8">
+        <div class="card">
+          <div class="card-body">
+            <h5 class="card-title">
+              <i class="fas fa-tools me-2"></i>Pasos técnicos del compilador
+            </h5>
+            <div class="mt-3">
+              {% for p in pasos %}
+                <div class="mb-3 p-3 bg-light rounded">{{ p|safe }}</div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Explicación paso a paso -->
+    {% if explicacion %}
+    <div class="row justify-content-center mb-4">
+      <div class="col-md-8">
+        <div class="card">
+          <div class="card-body">
+            <h5 class="card-title">
+              <i class="fas fa-book me-2"></i>Explicación paso a paso
+            </h5>
+
+            <div class="accordion mt-3">
+              {% for paso in explicacion %}
+              <div class="accordion-item">
+                <h2 class="accordion-header" id="heading{{ loop.index }}">
+                  <button class="accordion-button collapsed" type="button"
+                          data-bs-toggle="collapse" data-bs-target="#collapse{{ loop.index }}"
+                          aria-expanded="false" aria-controls="collapse{{ loop.index }}">
+                    <i class="fas fa-step-forward me-2"></i>Paso {{ loop.index }}
+                  </button>
+                </h2>
+                <!-- Quitar data-bs-parent para permitir que todos se mantengan abiertos -->
+                <div id="collapse{{ loop.index }}" class="accordion-collapse collapse"
+                     aria-labelledby="heading{{ loop.index }}">
+                  <div class="accordion-body">
+                    {{ paso|safe }}
+                  </div>
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Footer -->
+    <div class="row justify-content-center mt-5">
+      <div class="col-md-8 text-center text-muted">
+        <p class="mb-1">
+          <i class="fas fa-code me-1"></i>Jose Camilo Correa Santos
+        </p>
+        <small class="text-muted">
+          <i class="fas fa-code me-1"></i>Keimer Andres Sanchez Rodriguez
+        </small>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    // Validación de variables
+    function validateVariablesFormat(value) {
+      if (value.trim() === '') return true;
+      const pairs = value.split(',');
+      for (let pair of pairs) {
+        const [variable, valor] = pair.split('=').map(s => s.trim());
+        if (!variable || !valor) return false;
+        if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(variable)) return false;
+        if (!/^-?\d*\.?\d+$/.test(valor)) return false;
+      }
+      return true;
+    }
+
+    // Limpiar formulario
+    function limpiarFormulario() {
+      document.getElementById('expresion').value = '';
+      document.getElementById('valores').value = '';
+      document.getElementById('expressionForm').classList.remove('was-validated');
+      document.querySelectorAll('.result-card, .error-card').forEach(el => el.style.display = 'none');
+      document.getElementById('loadingSpinner').classList.add('d-none');
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+      document.getElementById('btnLimpiar').addEventListener('click', limpiarFormulario);
+
+      // Validación Bootstrap
+      (function () {
+        'use strict';
+        var forms = document.querySelectorAll('.needs-validation');
+        Array.prototype.slice.call(forms).forEach(function (form) {
+          form.addEventListener('submit', function (event) {
+            const valoresInput = document.getElementById('valores');
+            if (valoresInput.value.trim() && !validateVariablesFormat(valoresInput.value)) {
+              event.preventDefault();
+              event.stopPropagation();
+              valoresInput.classList.add('is-invalid');
+            }
+            if (!form.checkValidity()) {
+              event.preventDefault();
+              event.stopPropagation();
+            } else {
+              document.getElementById('loadingSpinner').classList.remove('d-none');
+            }
+            form.classList.add('was-validated');
+          }, false);
+        });
+      })();
+    });
+
+    if (window.history.replaceState) {
+      window.history.replaceState(null, null, window.location.href);
+    }
+  </script>
+</body>
+</html>
